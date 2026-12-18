@@ -23,7 +23,7 @@ func withTempSettingsDir(t *testing.T) string {
 	return dir
 }
 
-func TestHorizontalSplitResizePersists(t *testing.T) {
+func TestSideBySideSplitResizePersists(t *testing.T) {
 	dir := withTempSettingsDir(t)
 
 	m := NewModel()
@@ -31,16 +31,16 @@ func TestHorizontalSplitResizePersists(t *testing.T) {
 	updated, _ := m.updateList(tea.KeyMsg{Type: tea.KeyShiftRight})
 	m = updated.(Model)
 
-	if got := splitPaneSize(100, m.horizontalSplit); got != 41 {
-		t.Fatalf("resized horizontal split = %d, want 41", got)
+	if got := splitPaneSize(100, m.sideBySideSplit); got != 41 {
+		t.Fatalf("resized side-by-side split = %d, want 41", got)
 	}
 
 	restored := NewModel()
-	if got := splitPaneSize(100, restored.horizontalSplit); got != 41 {
-		t.Fatalf("restored horizontal split = %d, want 41", got)
+	if got := splitPaneSize(100, restored.sideBySideSplit); got != 41 {
+		t.Fatalf("restored side-by-side split = %d, want 41", got)
 	}
-	if got := splitPaneSize(100, restored.verticalSplit); got != 40 {
-		t.Fatalf("restored vertical split = %d, want default 40", got)
+	if got := splitPaneSize(100, restored.stackedSplit); got != 40 {
+		t.Fatalf("restored stacked split = %d, want default 40", got)
 	}
 	if _, err := settingsPath(); err != nil {
 		t.Fatalf("settings path: %v", err)
@@ -60,49 +60,53 @@ func TestHorizontalSplitResizePersists(t *testing.T) {
 	}
 }
 
-func TestVerticalSplitResizePersistsIndependently(t *testing.T) {
+func TestStackedSplitResizePersistsIndependently(t *testing.T) {
 	withTempSettingsDir(t)
 
-	m := NewModel(WithLayoutMode(LayoutVertical))
+	m := NewModel(WithLayoutMode(LayoutHorizontal))
 	m.height = 30
 	updated, _ := m.updateList(tea.KeyMsg{Type: tea.KeyShiftDown})
 	m = updated.(Model)
 
-	if got := splitPaneSize(27, m.verticalSplit); got != 12 {
-		t.Fatalf("resized vertical split = %d, want 12", got)
+	if got := splitPaneSize(27, m.stackedSplit); got != 12 {
+		t.Fatalf("resized stacked split = %d, want 12", got)
 	}
-	if got := splitPaneSize(100, m.horizontalSplit); got != 40 {
-		t.Fatalf("horizontal split = %d, want default 40", got)
+	if got := splitPaneSize(100, m.sideBySideSplit); got != 40 {
+		t.Fatalf("side-by-side split = %d, want default 40", got)
 	}
 
-	restored := NewModel(WithLayoutMode(LayoutVertical))
-	if got := splitPaneSize(27, restored.verticalSplit); got != 12 {
-		t.Fatalf("restored vertical split = %d, want 12", got)
+	restored := NewModel(WithLayoutMode(LayoutHorizontal))
+	if got := splitPaneSize(27, restored.stackedSplit); got != 12 {
+		t.Fatalf("restored stacked split = %d, want 12", got)
 	}
 }
 
 func TestSplitResizePreservesOtherLayoutPersistedSize(t *testing.T) {
 	withTempSettingsDir(t)
 
-	m := NewModel()
-	if err := saveSplitRatio(layoutVertical, 0.7); err != nil {
-		t.Fatalf("save vertical split: %v", err)
+	path := mustSettingsPath(t)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"split_sizes":{"horizontal":0.4,"vertical":0.7}}`), 0644); err != nil {
+		t.Fatal(err)
 	}
 
+	m := NewModel()
 	m.width = 100
 	updated, _ := m.updateList(tea.KeyMsg{Type: tea.KeyShiftRight})
 	m = updated.(Model)
 
 	restored := NewModel()
-	if got := splitPaneSize(100, restored.horizontalSplit); got != 41 {
-		t.Fatalf("restored horizontal split = %d, want 41", got)
+	if got := splitPaneSize(100, restored.sideBySideSplit); got != 41 {
+		t.Fatalf("restored side-by-side split = %d, want 41", got)
 	}
-	if got := splitPaneSize(100, restored.verticalSplit); got != 70 {
-		t.Fatalf("restored vertical split = %d, want 70", got)
+	if got := splitPaneSize(100, restored.stackedSplit); got != 70 {
+		t.Fatalf("restored stacked split = %d, want 70", got)
 	}
 }
 
-func TestHorizontalSplitDividerDragResizesAndPersists(t *testing.T) {
+func TestSideBySideSplitDividerDragResizesAndPersists(t *testing.T) {
 	for name, grabX := range map[string]int{
 		"list border":    39,
 		"preview border": 40,
@@ -110,7 +114,7 @@ func TestHorizontalSplitDividerDragResizesAndPersists(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			withTempSettingsDir(t)
 
-			m := NewModel(WithLayoutMode(LayoutHorizontal))
+			m := NewModel(WithLayoutMode(LayoutVertical))
 			m.width = 100
 			m.height = 30
 			m.cursor = 1
@@ -131,8 +135,8 @@ func TestHorizontalSplitDividerDragResizesAndPersists(t *testing.T) {
 				X: dragX, Y: 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion,
 			})
 			m = updated.(Model)
-			if got := splitPaneSize(100, m.horizontalSplit); got != 60 {
-				t.Fatalf("dragged horizontal split = %d, want 60", got)
+			if got := splitPaneSize(100, m.sideBySideSplit); got != 60 {
+				t.Fatalf("dragged side-by-side split = %d, want 60", got)
 			}
 			if m.cursor != 1 {
 				t.Fatalf("cursor = %d, want unchanged cursor 1", m.cursor)
@@ -149,18 +153,18 @@ func TestHorizontalSplitDividerDragResizesAndPersists(t *testing.T) {
 				t.Fatal("resize drag should end on mouse release")
 			}
 
-			restored := NewModel(WithLayoutMode(LayoutHorizontal))
-			if got := splitPaneSize(100, restored.horizontalSplit); got != 60 {
-				t.Fatalf("restored horizontal split = %d, want 60", got)
+			restored := NewModel(WithLayoutMode(LayoutVertical))
+			if got := splitPaneSize(100, restored.sideBySideSplit); got != 60 {
+				t.Fatalf("restored side-by-side split = %d, want 60", got)
 			}
 		})
 	}
 }
 
-func TestVerticalSplitDividerDragResizesAndPersists(t *testing.T) {
+func TestStackedSplitDividerDragResizesAndPersists(t *testing.T) {
 	withTempSettingsDir(t)
 
-	m := NewModel(WithLayoutMode(LayoutVertical))
+	m := NewModel(WithLayoutMode(LayoutHorizontal))
 	m.width = 80
 	m.height = 30
 	_, listY, _, listHeight := m.listPanelBounds()
@@ -174,8 +178,8 @@ func TestVerticalSplitDividerDragResizesAndPersists(t *testing.T) {
 		X: 20, Y: 15, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion,
 	})
 	m = updated.(Model)
-	if got := splitPaneSize(m.panelHeight(), m.verticalSplit); got != 15 {
-		t.Fatalf("dragged vertical split = %d, want 15", got)
+	if got := splitPaneSize(m.panelHeight(), m.stackedSplit); got != 15 {
+		t.Fatalf("dragged stacked split = %d, want 15", got)
 	}
 
 	updated, _ = m.updateList(tea.MouseMsg{
@@ -186,16 +190,16 @@ func TestVerticalSplitDividerDragResizesAndPersists(t *testing.T) {
 		t.Fatal("resize drag should end on mouse release")
 	}
 
-	restored := NewModel(WithLayoutMode(LayoutVertical))
-	if got := splitPaneSize(27, restored.verticalSplit); got != 15 {
-		t.Fatalf("restored vertical split = %d, want 15", got)
+	restored := NewModel(WithLayoutMode(LayoutHorizontal))
+	if got := splitPaneSize(27, restored.stackedSplit); got != 15 {
+		t.Fatalf("restored stacked split = %d, want 15", got)
 	}
 }
 
 func TestSplitDividerDragClampsToMinimumPanelSize(t *testing.T) {
 	withTempSettingsDir(t)
 
-	m := NewModel(WithLayoutMode(LayoutHorizontal))
+	m := NewModel(WithLayoutMode(LayoutVertical))
 	m.width = 100
 	m.height = 30
 
@@ -207,16 +211,16 @@ func TestSplitDividerDragClampsToMinimumPanelSize(t *testing.T) {
 		X: 99, Y: 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion,
 	})
 	m = updated.(Model)
-	if got := splitPaneSize(100, m.horizontalSplit); got != 95 {
-		t.Fatalf("maximum horizontal split = %d, want 95", got)
+	if got := splitPaneSize(100, m.sideBySideSplit); got != 95 {
+		t.Fatalf("maximum side-by-side split = %d, want 95", got)
 	}
 
 	updated, _ = m.updateList(tea.MouseMsg{
 		X: 0, Y: 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion,
 	})
 	m = updated.(Model)
-	if got := splitPaneSize(100, m.horizontalSplit); got != 5 {
-		t.Fatalf("minimum horizontal split = %d, want 5", got)
+	if got := splitPaneSize(100, m.sideBySideSplit); got != 5 {
+		t.Fatalf("minimum side-by-side split = %d, want 5", got)
 	}
 }
 

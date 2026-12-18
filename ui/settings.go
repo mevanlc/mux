@@ -13,8 +13,9 @@ var userConfigDir = os.UserConfigDir
 type splitLayout string
 
 const (
-	layoutHorizontal splitLayout = "horizontal"
-	layoutVertical   splitLayout = "vertical"
+	// Preserve the original config keys for each physical layout.
+	layoutSideBySide splitLayout = "horizontal"
+	layoutStacked    splitLayout = "vertical"
 )
 
 type settings struct {
@@ -24,8 +25,8 @@ type settings struct {
 func defaultSettings() settings {
 	return settings{
 		SplitSizes: map[splitLayout]float64{
-			layoutHorizontal: defaultSplitRatio,
-			layoutVertical:   defaultSplitRatio,
+			layoutSideBySide: defaultSplitRatio,
+			layoutStacked:    defaultSplitRatio,
 		},
 	}
 }

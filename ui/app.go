@@ -45,9 +45,9 @@ const (
 type LayoutMode int
 
 const (
-	LayoutAuto LayoutMode = iota
-	LayoutHorizontal
-	LayoutVertical
+	LayoutAuto       LayoutMode = iota
+	LayoutHorizontal            // horizontal divider: list above preview
+	LayoutVertical              // vertical divider: list beside preview
 )
 
 func ParseLayoutMode(value string) (LayoutMode, string, error) {
@@ -74,8 +74,8 @@ type Model struct {
 	width           int
 	height          int
 	layoutMode      LayoutMode
-	horizontalSplit float64
-	verticalSplit   float64
+	sideBySideSplit float64
+	stackedSplit    float64
 	err             error
 	createModel     createModel
 	renameModel     renameModel
@@ -188,8 +188,8 @@ func NewModel(options ...ModelOption) Model {
 	settings := loadSettings()
 	m := Model{
 		tree:            newTreeState(),
-		horizontalSplit: settings.splitRatio(layoutHorizontal),
-		verticalSplit:   settings.splitRatio(layoutVertical),
+		sideBySideSplit: settings.splitRatio(layoutSideBySide),
+		stackedSplit:    settings.splitRatio(layoutStacked),
 	}
 	for _, option := range options {
 		option(&m)
@@ -401,9 +401,9 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case mouse.Action == tea.MouseActionRelease && m.splitResizeDrag != nil:
 			m.resizeSplitFromMouse(mouse.X, mouse.Y)
 			layout := m.splitResizeDrag.layout
-			ratio := m.horizontalSplit
-			if layout == layoutVertical {
-				ratio = m.verticalSplit
+			ratio := m.sideBySideSplit
+			if layout == layoutStacked {
+				ratio = m.stackedSplit
 			}
 			m.splitResizeDrag = nil
 			_ = saveSplitRatio(layout, ratio)
@@ -422,10 +422,10 @@ func (m Model) listPanelBounds() (x, y, width, height int) {
 	}
 
 	panelHeight := m.panelHeight()
-	if m.isVerticalLayout() {
-		return 0, y, m.width, splitPaneSize(panelHeight, m.verticalSplit)
+	if m.isStackedLayout() {
+		return 0, y, m.width, splitPaneSize(panelHeight, m.stackedSplit)
 	}
-	return 0, y, splitPaneSize(m.width, m.horizontalSplit), panelHeight
+	return 0, y, splitPaneSize(m.width, m.sideBySideSplit), panelHeight
 }
 
 func (m Model) hasExtraBar() bool {
@@ -434,7 +434,7 @@ func (m Model) hasExtraBar() bool {
 
 func (m Model) splitDividerHit(x, y int) bool {
 	listX, listY, listWidth, listHeight := m.listPanelBounds()
-	if m.isVerticalLayout() {
+	if m.isStackedLayout() {
 		inPanelColumn := x >= listX && x < listX+listWidth
 		return inPanelColumn && (y == listY+listHeight-1 || y == listY+listHeight)
 	}
@@ -445,9 +445,9 @@ func (m Model) splitDividerHit(x, y int) bool {
 
 func (m *Model) beginSplitResize(x, y int) {
 	listX, listY, listWidth, listHeight := m.listPanelBounds()
-	if m.isVerticalLayout() {
+	if m.isStackedLayout() {
 		m.splitResizeDrag = &splitResizeDrag{
-			layout:     layoutVertical,
+			layout:     layoutStacked,
 			origin:     listY,
 			total:      m.panelHeight(),
 			grabOffset: listHeight - (y - listY),
@@ -456,7 +456,7 @@ func (m *Model) beginSplitResize(x, y int) {
 	}
 
 	m.splitResizeDrag = &splitResizeDrag{
-		layout:     layoutHorizontal,
+		layout:     layoutSideBySide,
 		origin:     listX,
 		total:      m.width,
 		grabOffset: listWidth - (x - listX),
@@ -470,14 +470,14 @@ func (m *Model) resizeSplitFromMouse(x, y int) {
 
 	drag := *m.splitResizeDrag
 	coordinate := x
-	if drag.layout == layoutVertical {
+	if drag.layout == layoutStacked {
 		coordinate = y
 	}
 	ratio := splitRatioForSize(drag.total, coordinate-drag.origin+drag.grabOffset)
-	if drag.layout == layoutVertical {
-		m.verticalSplit = ratio
+	if drag.layout == layoutStacked {
+		m.stackedSplit = ratio
 	} else {
-		m.horizontalSplit = ratio
+		m.sideBySideSplit = ratio
 	}
 }
 
@@ -555,17 +555,17 @@ func (m Model) resizeSplit(delta int) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	ratio := m.horizontalSplit
-	if m.isVerticalLayout() {
-		ratio = m.verticalSplit
+	ratio := m.sideBySideSplit
+	if m.isStackedLayout() {
+		ratio = m.stackedSplit
 	}
 
 	size := splitPaneSize(total, ratio) + delta
 	ratio = splitRatioForSize(total, size)
-	if m.isVerticalLayout() {
-		m.verticalSplit = ratio
+	if m.isStackedLayout() {
+		m.stackedSplit = ratio
 	} else {
-		m.horizontalSplit = ratio
+		m.sideBySideSplit = ratio
 	}
 
 	_ = saveSplitRatio(m.splitLayout(), ratio)
@@ -573,7 +573,7 @@ func (m Model) resizeSplit(delta int) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) splitTotal() int {
-	if m.isVerticalLayout() {
+	if m.isStackedLayout() {
 		if m.height == 0 {
 			return 0
 		}
@@ -583,27 +583,27 @@ func (m Model) splitTotal() int {
 }
 
 func (m Model) splitLayout() splitLayout {
-	if m.isVerticalLayout() {
-		return layoutVertical
+	if m.isStackedLayout() {
+		return layoutStacked
 	}
-	return layoutHorizontal
+	return layoutSideBySide
 }
 
-func (m Model) isVerticalLayout() bool {
+func (m Model) isStackedLayout() bool {
 	switch m.layoutMode {
 	case LayoutHorizontal:
-		return false
-	case LayoutVertical:
 		return true
+	case LayoutVertical:
+		return false
 	default:
-		return autoVerticalLayout(m.width, m.height)
+		return autoStackedLayout(m.width, m.height)
 	}
 }
 
-// autoVerticalLayout compares the terminal aspect ratio with 1:1 and 16:9,
+// autoStackedLayout compares the terminal aspect ratio with 1:1 and 16:9,
 // accounting for terminal cells being roughly twice as tall as they are wide.
-// Equal distance keeps the historical horizontal default.
-func autoVerticalLayout(width, height int) bool {
+// Equal distance keeps the side-by-side default.
+func autoStackedLayout(width, height int) bool {
 	if width <= 0 || height <= 0 {
 		return false
 	}
@@ -815,8 +815,8 @@ func (m Model) viewMain() string {
 	}
 
 	var content string
-	if m.isVerticalLayout() {
-		listHeight := splitPaneSize(panelHeight, m.verticalSplit)
+	if m.isStackedLayout() {
+		listHeight := splitPaneSize(panelHeight, m.stackedSplit)
 		previewHeight := panelHeight - listHeight
 
 		list := renderListView(m.items, m.cursor, m.filterText, &m.tree, m.width, listHeight)
@@ -824,7 +824,7 @@ func (m Model) viewMain() string {
 		content = list + "\n" + preview
 	} else {
 		// Layout: list on left, preview on right
-		listWidth := splitPaneSize(m.width, m.horizontalSplit)
+		listWidth := splitPaneSize(m.width, m.sideBySideSplit)
 		previewWidth := m.width - listWidth
 
 		// Render both panels (each returns exactly panelHeight lines)

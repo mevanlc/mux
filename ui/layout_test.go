@@ -51,7 +51,7 @@ func TestLayoutDimensions(t *testing.T) {
 	}
 }
 
-func TestVerticalLayoutDimensions(t *testing.T) {
+func TestHorizontalLayoutDimensions(t *testing.T) {
 	sessions := []tmux.Session{
 		{Name: "claude", WindowCount: 1, Created: time.Now().Add(-2 * time.Hour), Attached: true, Directory: "/Users/test/workspace/project1"},
 		{Name: "dev-server", WindowCount: 2, Created: time.Now().Add(-24 * time.Hour), Attached: false, Directory: "/Users/test/workspace/project2"},
@@ -64,7 +64,7 @@ func TestVerticalLayoutDimensions(t *testing.T) {
 	for _, w := range widths {
 		for _, h := range heights {
 			t.Run("", func(t *testing.T) {
-				m := NewModel(WithLayoutMode(LayoutVertical))
+				m := NewModel(WithLayoutMode(LayoutHorizontal))
 				m.width = w
 				m.height = h
 				m.sessions = sessions
@@ -75,7 +75,7 @@ func TestVerticalLayoutDimensions(t *testing.T) {
 				lines := strings.Split(output, "\n")
 
 				if len(lines) > h {
-					t.Errorf("w=%d h=%d: vertical output has %d lines, exceeds terminal height %d", w, h, len(lines), h)
+					t.Errorf("w=%d h=%d: stacked output has %d lines, exceeds terminal height %d", w, h, len(lines), h)
 				}
 			})
 		}
@@ -87,20 +87,20 @@ func TestAutoLayoutSwitchesWithAspectRatio(t *testing.T) {
 
 	m.width = 100
 	m.height = 50
-	if !m.isVerticalLayout() {
-		t.Fatal("near-square terminal should use vertical layout")
+	if !m.isStackedLayout() {
+		t.Fatal("near-square terminal should stack the panels")
 	}
 
 	m.width = 320
 	m.height = 90
-	if m.isVerticalLayout() {
-		t.Fatal("16:9 terminal should use horizontal layout")
+	if m.isStackedLayout() {
+		t.Fatal("16:9 terminal should place the panels side by side")
 	}
 
 	m.width = 25
 	m.height = 9
-	if m.isVerticalLayout() {
-		t.Fatal("equidistant aspect ratio should keep horizontal default")
+	if m.isStackedLayout() {
+		t.Fatal("equidistant aspect ratio should keep the side-by-side default")
 	}
 }
 
@@ -140,23 +140,23 @@ func TestParseLayoutModeRejectsInvalidValue(t *testing.T) {
 	}
 }
 
-func TestForcedVerticalOverridesAutoLayout(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutVertical))
+func TestForcedHorizontalOverridesAutoLayout(t *testing.T) {
+	m := NewModel(WithLayoutMode(LayoutHorizontal))
 	m.width = 320
 	m.height = 90
 
-	if !m.isVerticalLayout() {
-		t.Fatal("forced vertical layout should override 16:9 terminal")
+	if !m.isStackedLayout() {
+		t.Fatal("forced horizontal layout should stack the panels in a 16:9 terminal")
 	}
 }
 
-func TestForcedHorizontalOverridesAutoLayout(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutHorizontal))
+func TestForcedVerticalOverridesAutoLayout(t *testing.T) {
+	m := NewModel(WithLayoutMode(LayoutVertical))
 	m.width = 100
 	m.height = 50
 
-	if m.isVerticalLayout() {
-		t.Fatal("forced horizontal layout should override near-square terminal")
+	if m.isStackedLayout() {
+		t.Fatal("forced vertical layout should place the panels side by side in a near-square terminal")
 	}
 }
 

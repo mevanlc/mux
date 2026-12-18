@@ -36,7 +36,7 @@ func TestListEscQuitsLikeQ(t *testing.T) {
 }
 
 func TestClickSessionRowSelectsSession(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutHorizontal))
+	m := NewModel(WithLayoutMode(LayoutVertical))
 	m.width = 100
 	m.height = 30
 	m.sessions = []tmux.Session{{Name: "first"}, {Name: "second"}}
@@ -61,7 +61,7 @@ func TestClickSessionRowSelectsSession(t *testing.T) {
 }
 
 func TestClickOutsideSessionRowDoesNothing(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutHorizontal))
+	m := NewModel(WithLayoutMode(LayoutVertical))
 	m.width = 100
 	m.height = 30
 	m.sessions = []tmux.Session{{Name: "a"}, {Name: "second"}}
@@ -96,7 +96,7 @@ func TestClickOutsideSessionRowDoesNothing(t *testing.T) {
 }
 
 func TestClickSessionRowPaddingSelectsSession(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutHorizontal))
+	m := NewModel(WithLayoutMode(LayoutVertical))
 	m.width = 100
 	m.height = 30
 	m.sessions = []tmux.Session{{Name: "first"}, {Name: "second"}}
@@ -117,7 +117,7 @@ func TestClickSessionRowPaddingSelectsSession(t *testing.T) {
 }
 
 func TestClickSessionRowAccountsForFilterBar(t *testing.T) {
-	m := NewModel(WithLayoutMode(LayoutVertical))
+	m := NewModel(WithLayoutMode(LayoutHorizontal))
 	m.width = 80
 	m.height = 30
 	m.filterText = "session"

@@ -37,8 +37,8 @@ Omitting the flag preserves tmux's normal socket selection.
 
 ### responsive layouts
 
-The default `auto` mode chooses between a horizontal, side-by-side layout and a
-vertical layout with the session list stacked above the preview. It uses the
+The default `auto` mode chooses between a vertical, side-by-side layout and a
+horizontal layout with the session list stacked above the preview. It uses the
 terminal's aspect ratio, accounting for terminal cells being taller than they
 are wide: near-square terminals stack the panels, while terminals closer to
 16:9 keep them side by side.
@@ -47,9 +47,9 @@ Use `--layout` or `-l` to override the choice. The flag is case-insensitive and
 accepts these values:
 
 ```text
-auto       a
-horizontal h
-vertical   v
+auto       a   automatic
+horizontal h   list above preview
+vertical   v   list beside preview
 ```
 
 For example:
@@ -67,8 +67,8 @@ shell output inside the panel borders while preserving its colors.
 
 ### adjustable panel splits
 
-The session list initially receives 40% of the available width in horizontal
-layout or 40% of the available height in vertical layout. Resize it one terminal
+The session list initially receives 40% of the available width in vertical
+layout or 40% of the available height in horizontal layout. Resize it one terminal
 cell at a time with `Shift+Left`/`Shift+Up` to shrink it and
 `Shift+Right`/`Shift+Down` to grow it. You can also drag the divider with the
 left mouse button.

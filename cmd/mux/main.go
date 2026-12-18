@@ -33,7 +33,7 @@ func newRootCommand() *cobra.Command {
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	rootCmd.SetVersionTemplate("mux {{.Version}}\n")
-	rootCmd.PersistentFlags().StringP("layout", "l", "auto", "layout mode: auto/a, horizontal/h, or vertical/v")
+	rootCmd.PersistentFlags().StringP("layout", "l", "auto", "layout mode: auto/a, horizontal/h (stacked), or vertical/v (side by side)")
 	rootCmd.PersistentFlags().StringVarP(&socket, "socket", "L", "", "tmux socket name (same as tmux -L)")
 
 	popupCmd := &cobra.Command{
