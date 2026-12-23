@@ -154,17 +154,41 @@ func layoutSessionRow(s tmux.Session, expanded bool, width int) sessionRowLayout
 		suffix += " " + icon
 	}
 	suffix += branch
-	nameWidth := max(0, rowWidth-lipgloss.Width(prefix)-lipgloss.Width(suffix))
-	name := padOrTruncate(truncateWithEllipsis(s.Name, nameWidth), nameWidth)
-	text := padOrTruncate(prefix+name+suffix, rowWidth)
+	labelWidth := max(0, rowWidth-lipgloss.Width(prefix)-lipgloss.Width(suffix))
+	label := formatSessionLabel(s, labelWidth)
+	text := padOrTruncate(prefix+label+suffix, rowWidth)
 
 	return sessionRowLayout{
 		text:      text,
 		width:     rowWidth,
 		icon:      icon,
 		iconColor: iconColor,
-		iconStart: lipgloss.Width(prefix) + nameWidth + lipgloss.Width(age) + 1,
+		iconStart: lipgloss.Width(prefix) + labelWidth + lipgloss.Width(age) + 1,
 	}
+}
+
+func formatSessionLabel(s tmux.Session, width int) string {
+	const separator = " - "
+	if s.Directory == "" || width < 12 {
+		return padOrTruncate(truncateWithEllipsis(s.Name, width), width)
+	}
+
+	available := width - len(separator)
+	directory := abbreviateHome(s.Directory)
+	pathWidth := lipgloss.Width(directory)
+	// Keep room for a recognizable directory suffix even when the name is long.
+	reservedPathWidth := min(pathWidth, 10, available/2)
+	name := truncateWithEllipsis(s.Name, available-reservedPathWidth)
+	pathSpace := available - lipgloss.Width(name)
+	path := directory
+	if pathWidth > pathSpace {
+		cut := pathWidth - pathSpace + 3
+		path = ansi.TruncateLeft(path, cut, "...")
+		if overflow := lipgloss.Width(path) - pathSpace; overflow > 0 {
+			path = ansi.TruncateLeft(directory, cut+overflow, "...")
+		}
+	}
+	return padOrTruncate(name+separator+path, width)
 }
 
 func renderSessionRow(row sessionRowLayout, style lipgloss.Style) string {

@@ -39,6 +39,7 @@ const (
 	modeRename
 	modeFilter
 	modeConfirmKill
+	modeSort
 )
 
 // LayoutMode controls whether mux chooses a layout automatically or forces one.
@@ -81,6 +82,8 @@ type Model struct {
 	renameModel     renameModel
 	filterMod       filterModel
 	confirmKillMod  confirmKillModel
+	sortOptions     tmux.SortOptions
+	sortMod         sortModel
 	filterText      string
 	attachTarget    previewKey       // set when we want to attach after quitting (zero value = no attach)
 	focusSession    string           // session name to focus cursor on after next load
@@ -190,6 +193,7 @@ func NewModel(options ...ModelOption) Model {
 		tree:            newTreeState(),
 		sideBySideSplit: settings.splitRatio(layoutSideBySide),
 		stackedSplit:    settings.splitRatio(layoutStacked),
+		sortOptions:     settings.Sort,
 	}
 	for _, option := range options {
 		option(&m)
@@ -231,9 +235,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sessionsLoadedMsg:
 		m.err = msg.err
 		if msg.sessions != nil {
-			m.sessions = msg.sessions
-			m.tree.pruneCaches(m.sessions)
-			m.applyFilter()
+			m.setSortedSessions(msg.sessions)
 			if m.focusSession != "" {
 				for i, it := range m.items {
 					if it.kind == itemSession && it.session.Name == m.focusSession {
@@ -301,6 +303,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateFilter(msg)
 	case modeConfirmKill:
 		return m.updateConfirmKill(msg)
+	case modeSort:
+		return m.updateSort(msg)
 	default:
 		return m.updateList(msg)
 	}
@@ -366,6 +370,11 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.renameModel = newRenameModel(it.session.Name)
 				return m, m.renameModel.input.Focus()
 			}
+
+		case "s":
+			m.mode = modeSort
+			m.sortMod = sortModel{options: m.sortOptions}
+			return m, nil
 
 		case "/":
 			m.mode = modeFilter
@@ -751,6 +760,23 @@ func (m *Model) rebuildItems() {
 	}
 }
 
+func (m *Model) setSortedSessions(sessions []tmux.Session) {
+	var selected previewKey
+	if item := m.currentItem(); item != nil {
+		selected = previewKeyForItem(*item)
+	}
+	m.sessions = sessions
+	tmux.SortSessions(m.sessions, m.sortOptions)
+	m.tree.pruneCaches(m.sessions)
+	m.applyFilter()
+	for i, item := range m.items {
+		if previewKeyForItem(item) == selected {
+			m.cursor = i
+			break
+		}
+	}
+}
+
 func (m *Model) applyFilter() {
 	if m.filterText == "" {
 		m.filtered = m.sessions
@@ -777,6 +803,9 @@ func (m Model) View() string {
 		return m.viewWithOverlay(m.createModel.View())
 	case modeRename:
 		return m.viewWithOverlay(m.renameModel.View())
+	case modeSort:
+		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
+			m.sortMod.View(m.width, m.height))
 	default:
 		return m.viewMain()
 	}
@@ -864,19 +893,20 @@ func (m Model) viewWithOverlay(overlay string) string {
 
 func renderHelp() string {
 	keys := []struct{ key, desc string }{
-		{"←↑↓→", "nav"},
-		{"a", "attach"},
-		{"n", "new"},
-		{"x", "kill"},
-		{"r", "rename"},
-		{"/", "filter"},
-		{"q/esc", "quit"},
+		{"←↑↓→", " nav"},
+		{"a", "ttach"},
+		{"n", "ew"},
+		{"x", " kill"},
+		{"r", "ename"},
+		{"s", "ort"},
+		{"/", " filter"},
+		{"q", "uit"},
 	}
 
 	var parts []string
 	for _, k := range keys {
 		parts = append(parts,
-			helpKeyStyle.Render(k.key)+" "+helpStyle.Render(k.desc))
+			helpKeyStyle.Render(k.key)+helpStyle.Render(k.desc))
 	}
 	return strings.Join(parts, helpStyle.Render(" • "))
 }

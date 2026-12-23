@@ -87,9 +87,21 @@ AI badges, which makes the active row unambiguous.
 Mouse clicks select session rows only; window and pane rows still use keyboard
 navigation.
 
-Session names use the space remaining after the age, AI badge, and branch
-metadata instead of a fixed 18-character field. Names that do not fit are
-shortened with an ellipsis according to their displayed terminal width.
+Session rows show `name - current directory` using the active pane's working
+directory, refreshed as it changes, with the home directory abbreviated to `~`.
+The label uses the space remaining after the age, AI badge, and branch metadata.
+When space is limited, names are
+shortened at the end and paths at the beginning to retain the directory suffix.
+Very narrow rows show the session name alone.
+
+### session sorting
+
+Press `s` to open the Sort dialog. Choose Activity (most recent first), Name,
+or Directory (alphabetical, then most recent activity) with the arrow keys.
+Use `Tab` to focus the
+Attached first checkbox and `Space` to toggle it. Press `Enter` to apply
+or `Esc` to cancel. Activity with attached sessions first is the default.
+Applied options are saved in `mux/config.json`.
 
 ### AI detection and keyboard behavior
 
@@ -104,9 +116,9 @@ filter has been applied with `Enter`. While the filter editor is open, `Esc`
 clears the filter and returns to the list; it also retains its cancel behavior
 in the create, rename, and confirmation overlays.
 
-The on-screen help bar is more compact than upstream's: it summarizes the arrow
-keys as navigation and shows `a` for attach. The existing `j`/`k`,
-expand/collapse, and `Enter` bindings remain available.
+The on-screen help bar summarizes the arrow keys as navigation and highlights
+shortcut letters within `attach`, `new`, `rename`, `sort`, and `quit`. The existing
+`j`/`k`, expand/collapse, and `Enter` bindings remain available.
 
 ## building
 

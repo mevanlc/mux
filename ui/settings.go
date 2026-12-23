@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/mevanlc/mux/tmux"
 )
 
 const configFileName = "config.json"
@@ -20,10 +22,12 @@ const (
 
 type settings struct {
 	SplitSizes map[splitLayout]float64 `json:"split_sizes"`
+	Sort       tmux.SortOptions        `json:"sort"`
 }
 
 func defaultSettings() settings {
 	return settings{
+		Sort: tmux.DefaultSortOptions(),
 		SplitSizes: map[splitLayout]float64{
 			layoutSideBySide: defaultSplitRatio,
 			layoutStacked:    defaultSplitRatio,
@@ -42,7 +46,7 @@ func loadSettings() settings {
 		return defaultSettings()
 	}
 
-	var result settings
+	result := defaultSettings()
 	if err := json.Unmarshal(data, &result); err != nil {
 		return defaultSettings()
 	}
@@ -75,6 +79,12 @@ func saveSplitRatio(layout splitLayout, ratio float64) error {
 	return saveSettings(s)
 }
 
+func saveSortOptions(options tmux.SortOptions) error {
+	s := loadSettings()
+	s.Sort = options
+	return saveSettings(s)
+}
+
 func settingsPath() (string, error) {
 	dir, err := userConfigDir()
 	if err != nil {
@@ -87,6 +97,10 @@ func normalizedSettings(s settings) settings {
 	result := defaultSettings()
 	for layout, ratio := range s.SplitSizes {
 		result.setSplitRatio(layout, ratio)
+	}
+	switch s.Sort.By {
+	case tmux.SortByActivity, tmux.SortByName, tmux.SortByDirectory:
+		result.Sort = s.Sort
 	}
 	return result
 }

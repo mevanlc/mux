@@ -169,13 +169,22 @@ func formatTokenLine(u *tmux.TokenUsage, width int) string {
 }
 
 func shortenPath(path string) string {
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		if strings.HasPrefix(path, home) {
-			path = "~" + path[len(home):]
-		}
-	}
+	path = abbreviateHome(path)
 	if len(path) > maxPathDisplay {
 		path = "..." + path[len(path)-maxPathDisplay+3:]
+	}
+	return path
+}
+
+func abbreviateHome(path string) string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		home = strings.TrimRight(home, "/")
+		if path != "" && path == home {
+			return "~"
+		}
+		if relative, ok := strings.CutPrefix(path, home+"/"); ok {
+			return "~/" + relative
+		}
 	}
 	return path
 }

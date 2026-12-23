@@ -187,6 +187,34 @@ func TestSessionNameTruncatesToNarrowRowWidth(t *testing.T) {
 	}
 }
 
+func TestSessionLabelShowsCurrentDirectory(t *testing.T) {
+	t.Setenv("HOME", "/home/test-user")
+	tests := []struct {
+		name      string
+		directory string
+		width     int
+		want      string
+	}{
+		{"cx-1218-090018-32622", "/some/project", 50, "cx-1218-090018-32622 - /some/project"},
+		{"cx-1218-090018-32622", "/some/project", 26, "cx-1218-09... - ...project"},
+		{"cx-1218-090018-32622", "/some/project", 11, "cx-1218-..."},
+		{"cx", "/abcd/界xyz", 12, "cx - ...xyz"},
+		{"cx", "/home/test-user/project", 30, "cx - ~/project"},
+		{"cx", "/home/test-user", 12, "cx - ~"},
+		{"cx", "/home/test-user-other/project", 40, "cx - /home/test-user-other/project"},
+		{"cx", "", 20, "cx"},
+	}
+	for _, tt := range tests {
+		label := formatSessionLabel(tmux.Session{Name: tt.name, Directory: tt.directory}, tt.width)
+		if got := strings.TrimRight(label, " "); got != tt.want {
+			t.Errorf("label at width %d = %q, want %q", tt.width, got, tt.want)
+		}
+		if got := ansi.StringWidth(label); got != tt.width {
+			t.Errorf("label width = %d, want %d", got, tt.width)
+		}
+	}
+}
+
 func TestSelectedSessionRowHighlightsFullWidthWithAIIcon(t *testing.T) {
 	oldProfile := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
@@ -196,6 +224,7 @@ func TestSelectedSessionRowHighlightsFullWidthWithAIIcon(t *testing.T) {
 
 	row := formatSessionRow(tmux.Session{
 		Name:          "claude-session",
+		Directory:     "/tmp/project",
 		Created:       time.Now(),
 		ActiveCommand: "claude",
 		GitBranch:     "feature-branch",
@@ -203,6 +232,9 @@ func TestSelectedSessionRowHighlightsFullWidthWithAIIcon(t *testing.T) {
 
 	if got := ansi.StringWidth(row); got != 60 {
 		t.Fatalf("selected row width = %d, want 60", got)
+	}
+	if !strings.Contains(ansi.Strip(row), "claude-session - /tmp/project") {
+		t.Fatalf("selected row should include the current directory: %q", row)
 	}
 	if got := strings.Count(row, ansiReset); got < 3 {
 		t.Fatalf("selected row should reapply its background around the colored icon; got %d styled segments: %q", got, row)

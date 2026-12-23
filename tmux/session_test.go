@@ -2,6 +2,7 @@ package tmux
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 )
@@ -78,4 +79,36 @@ func TestParseLine(t *testing.T) {
 
 func itoa(n int64) string {
 	return fmt.Sprintf("%d", n)
+}
+
+func TestSortSessions(t *testing.T) {
+	now := time.Now()
+	sessions := []Session{
+		{Name: "zeta", Directory: "/b", Activity: now.Add(-2 * time.Minute), Attached: true},
+		{Name: "alpha", Directory: "/c", Activity: now.Add(-time.Minute)},
+		{Name: "Beta", Directory: "/a", Activity: now.Add(-3 * time.Minute), Attached: true},
+		{Name: "gamma", Directory: "/a", Activity: now},
+	}
+	tests := []struct {
+		options SortOptions
+		want    []string
+	}{
+		{SortOptions{SortByActivity, true}, []string{"zeta", "Beta", "gamma", "alpha"}},
+		{SortOptions{SortByActivity, false}, []string{"gamma", "alpha", "zeta", "Beta"}},
+		{SortOptions{SortByName, true}, []string{"Beta", "zeta", "alpha", "gamma"}},
+		{SortOptions{SortByName, false}, []string{"alpha", "Beta", "gamma", "zeta"}},
+		{SortOptions{SortByDirectory, true}, []string{"Beta", "zeta", "gamma", "alpha"}},
+		{SortOptions{SortByDirectory, false}, []string{"gamma", "Beta", "zeta", "alpha"}},
+	}
+	for _, tt := range tests {
+		got := slices.Clone(sessions)
+		SortSessions(got, tt.options)
+		var names []string
+		for _, s := range got {
+			names = append(names, s.Name)
+		}
+		if !slices.Equal(names, tt.want) {
+			t.Errorf("sort %+v: got %v, want %v", tt.options, names, tt.want)
+		}
+	}
 }

@@ -2,13 +2,56 @@ package tmux
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const listFormat = "#{session_name}|#{session_windows}|#{session_created}|#{session_attached}|#{pane_current_path}|#{session_activity}|#{pane_current_command}|#{pane_pid}"
+
+type SortBy string
+
+const (
+	SortByActivity  SortBy = "activity"
+	SortByName      SortBy = "name"
+	SortByDirectory SortBy = "directory"
+)
+
+type SortOptions struct {
+	By            SortBy `json:"by"`
+	AttachedFirst bool   `json:"attached_first"`
+}
+
+func DefaultSortOptions() SortOptions {
+	return SortOptions{By: SortByActivity, AttachedFirst: true}
+}
+
+// SortSessions orders sessions in place according to the selected options.
+func SortSessions(sessions []Session, options SortOptions) {
+	slices.SortFunc(sessions, func(a, b Session) int {
+		if options.AttachedFirst && a.Attached != b.Attached {
+			if a.Attached {
+				return -1
+			}
+			return 1
+		}
+		if options.By == SortByDirectory {
+			if order := strings.Compare(strings.ToLower(a.Directory), strings.ToLower(b.Directory)); order != 0 {
+				return order
+			}
+		}
+		if options.By != SortByName {
+			if order := b.Activity.Compare(a.Activity); order != 0 {
+				return order
+			}
+		}
+		if order := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); order != 0 {
+			return order
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+}
 
 // ListSessions returns all tmux sessions sorted by attached status and recent activity.
 func ListSessions() ([]Session, error) {
@@ -35,12 +78,7 @@ func ListSessions() ([]Session, error) {
 		sessions = append(sessions, s)
 	}
 
-	sort.Slice(sessions, func(i, j int) bool {
-		if sessions[i].Attached != sessions[j].Attached {
-			return sessions[i].Attached
-		}
-		return sessions[i].Activity.After(sessions[j].Activity)
-	})
+	SortSessions(sessions, DefaultSortOptions())
 
 	return sessions, nil
 }
